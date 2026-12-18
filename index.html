@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Viáticos CENEIT — Extractor OCR y Reporte PDF</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Viáticos CENEIT</h1>
+          <p>Centro Especializado en Investigación y Tratamientos Oncológicos S.C.</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="privacy-badge" title="Los datos y las imágenes se procesan únicamente en la memoria de esta pestaña">
+          <span class="privacy-dot" aria-hidden="true"></span>
+          Solo en memoria
+        </span>
+        <button type="button" id="btnClearAll" class="btn btn-secondary btn-sm">
+          Limpiar todo
+        </button>
+        <button type="button" id="btnExportPdfHeader" class="btn btn-primary btn-sm" disabled>
+          Exportar PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="libWarningBanner" class="alert-banner hidden" role="alert"></div>
+
+    <!-- 1. Encabezado de viáticos -->
+    <section class="card" aria-labelledby="heading-header">
+      <div class="card-header">
+        <div>
+          <h2 id="heading-header" class="card-title">Datos del reporte de viáticos</h2>
+          <p class="card-subtitle">Información temporal de la sesión que se incluirá en el encabezado del PDF. No se guarda al recargar.</p>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="inputColaborador">Colaborador</label>
+          <input type="text" id="inputColaborador" placeholder="Nombre completo" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="inputArea">Área / Departamento</label>
+          <input type="text" id="inputArea" placeholder="Ej. Operaciones, Administración" autocomplete="off">
+        </div>
+        <div class="field field-wide">
+          <label for="inputMotivo">Motivo o destino del viaje</label>
+          <input type="text" id="inputMotivo" placeholder="Ej. Visita operativa a clínica satélite — Guadalajara" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="inputPeriodoInicio">Periodo (desde)</label>
+          <input type="date" id="inputPeriodoInicio">
+        </div>
+        <div class="field">
+          <label for="inputPeriodoFin">Periodo (hasta)</label>
+          <input type="date" id="inputPeriodoFin">
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Carga múltiple y OCR -->
+    <section class="card" aria-labelledby="heading-upload">
+      <div class="card-header card-header-row">
+        <div>
+          <h2 id="heading-upload" class="card-title">Comprobantes (tickets y facturas)</h2>
+          <p class="card-subtitle">Sube una o varias imágenes JPG, PNG o WEBP. La extracción OCR (español/inglés) se ejecuta localmente con Tesseract.js.</p>
+        </div>
+        <label class="toggle-pill" title="Convierte a escala de grises y mejora el contraste antes del OCR sin alterar la imagen original">
+          <input type="checkbox" id="chkPreprocess" checked>
+          <span>Mejorar contraste OCR</span>
+        </label>
+      </div>
+
+      <div id="dropZone" class="dropzone" role="button" tabindex="0" aria-label="Zona para arrastrar o seleccionar imágenes de tickets y facturas">
+        <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple hidden>
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <p class="dropzone-title">Arrastra tus imágenes aquí o haz clic para seleccionarlas</p>
+        <p class="dropzone-meta">Formatos admitidos: JPG, PNG, WEBP · Carga múltiple · Procesamiento 100% en navegador</p>
+        <button type="button" id="btnSelectFiles" class="btn btn-secondary btn-sm">Elegir imágenes</button>
+      </div>
+
+      <!-- Barra de progreso OCR -->
+      <div id="ocrStatusBanner" class="ocr-progress hidden" role="status" aria-live="polite">
+        <div class="ocr-progress-top">
+          <span id="ocrStatusText">Preparando motor OCR...</span>
+          <strong id="ocrStatusPct">0%</strong>
+        </div>
+        <div class="progress-track">
+          <div id="ocrProgressFill" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Vista previa temporal de miniaturas -->
+      <div id="previewEmptyHint" class="preview-empty">
+        Aún no se han cargado imágenes en esta sesión.
+      </div>
+      <div id="previewStrip" class="preview-strip hidden" aria-label="Vista previa temporal de comprobantes cargados"></div>
+    </section>
+
+    <!-- 3. Indicadores en vivo -->
+    <section class="kpi-section" aria-label="Resumen acumulado en vivo">
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Comprobantes</span>
+          <strong id="kpiCount" class="kpi-value">0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Subtotal acumulado</span>
+          <strong id="kpiSubtotal" class="kpi-value">$0.00</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">IVA acumulado</span>
+          <strong id="kpiIva" class="kpi-value">$0.00</strong>
+        </article>
+        <article class="kpi-card kpi-card-accent">
+          <span class="kpi-label">Total general (MXN)</span>
+          <strong id="kpiTotal" class="kpi-value">$0.00</strong>
+        </article>
+      </div>
+      <div id="categoryBreakdown" class="category-strip" aria-label="Desglose por categoría"></div>
+    </section>
+
+    <!-- 4. Tabla editable -->
+    <section class="card" aria-labelledby="heading-table">
+      <div class="card-header card-header-row">
+        <div>
+          <h2 id="heading-table" class="card-title">Detalle editable de viáticos</h2>
+          <p class="card-subtitle">Corrige cualquier campo detectado; los acumulados se recalculan al instante. Usa el botón «16%» para desglosar IVA incluido.</p>
+        </div>
+        <div class="table-toolbar">
+          <label class="toggle-pill" title="Al editar Subtotal o IVA se actualiza automáticamente el Total de esa fila">
+            <input type="checkbox" id="chkAutoTotal" checked>
+            <span>Auto-sumar fila</span>
+          </label>
+          <button type="button" id="btnAddRow" class="btn btn-secondary btn-sm">+ Fila manual</button>
+          <button type="button" id="btnProcessPending" class="btn btn-secondary btn-sm hidden">Reprocesar pendientes</button>
+        </div>
+      </div>
+
+      <div id="tableEmptyState" class="empty-table">
+        <p>Sube imágenes de tickets o facturas, o agrega una fila manual para comenzar el registro.</p>
+      </div>
+
+      <div id="tableContainer" class="table-wrap hidden">
+        <table class="expense-table">
+          <thead>
+            <tr>
+              <th class="col-idx">#</th>
+              <th class="col-file">Archivo</th>
+              <th class="col-merchant">Comercio / Concepto</th>
+              <th class="col-cat">Categoría</th>
+              <th class="col-date">Fecha</th>
+              <th class="col-rfc">RFC</th>
+              <th class="col-num">Subtotal</th>
+              <th class="col-num">IVA</th>
+              <th class="col-num">Total</th>
+              <th class="col-actions">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="itemsTbody"></tbody>
+          <tfoot>
+            <tr class="totals-row">
+              <td colspan="6" class="totals-label">
+                TOTAL GENERAL (<span id="footCountLabel">0 registros</span>)
+              </td>
+              <td id="footSubtotal" class="col-num">$0.00</td>
+              <td id="footIva" class="col-num">$0.00</td>
+              <td id="footTotal" class="col-num totals-grand">$0.00</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. Exportación a PDF -->
+    <section class="card export-card" aria-labelledby="heading-export">
+      <div class="export-info">
+        <h2 id="heading-export" class="card-title">Exportar reporte en PDF</h2>
+        <p class="card-subtitle">Genera un documento horizontal (tamaño carta, fondo blanco) con encabezado CENEIT, tabla limpia, resumen por categoría y espacio para firmas.</p>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkIncludeImages" checked>
+          <span>Anexar imágenes originales en páginas posteriores del PDF (1 comprobante por página)</span>
+        </label>
+        <p id="exportHint" class="export-hint">Agrega al menos un comprobante o fila manual para habilitar la exportación.</p>
+      </div>
+      <div class="export-cta">
+        <button type="button" id="btnExportPdf" class="btn btn-primary btn-lg" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Generar y descargar PDF</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>CENEIT · Procesamiento local sin persistencia. Al cerrar o recargar la pestaña se eliminan todos los datos.</p>
+  </footer>
+
+  <!-- Modal de vista previa e inspección de texto OCR -->
+  <div id="previewModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" data-close-modal="true"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalTitle" class="modal-title">Inspección del comprobante</h3>
+          <p id="modalSubtitle" class="modal-subtitle"></p>
+        </div>
+        <button type="button" id="modalCloseBtn" class="icon-btn" aria-label="Cerrar vista previa">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-image-pane">
+          <div id="modalImageWrap" class="modal-image-wrap">
+            <img id="modalImage" alt="Vista previa del comprobante">
+          </div>
+          <div id="modalNoImage" class="modal-no-image hidden">
+            Esta fila se agregó manualmente y no tiene imagen asociada.
+          </div>
+        </div>
+        <div class="modal-text-pane">
+          <div id="modalMetaSummary" class="modal-meta"></div>
+          <div class="modal-text-header">
+            <span>Texto extraído por OCR</span>
+            <div class="modal-text-actions">
+              <button type="button" id="modalReocrBtn" class="btn btn-secondary btn-xs">Volver a ejecutar OCR</button>
+              <button type="button" id="modalCopyTextBtn" class="btn btn-secondary btn-xs">Copiar texto</button>
+            </div>
+          </div>
+          <pre id="modalOcrText" class="ocr-raw-box"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificaciones -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Librerías externas en cliente (OCR y PDF) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
